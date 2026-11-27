@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>영단어 암기</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0f6b66"><link rel="icon" href="icon-192.png">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--bg:#eef2f3;--fg:#13202a;--mut:#5d6b75;--pn:#fff;--ln:#cfd8dc;--ac:#0f6b66;--af:#fff;--bad:#b3261e;--ok:#1b7a43;--bl:#2457c5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10181d;--fg:#e6edf0;--mut:#93a3ad;--pn:#18232a;--ln:#2b3a43;--ac:#54c3bb;--af:#08201e;--bad:#ff8f86;--ok:#6fd49a;--bl:#8fb0ff}}
+:root[data-theme="dark"]{--bg:#10181d;--fg:#e6edf0;--mut:#93a3ad;--pn:#18232a;--ln:#2b3a43;--ac:#54c3bb;--af:#08201e;--bad:#ff8f86;--ok:#6fd49a;--bl:#8fb0ff}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+#app{max-width:560px;margin:0 auto;padding:14px 16px 40px}
+h1{font:700 22px/1.3 Georgia,"Noto Serif KR",serif;margin:8px 0 14px}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:6px;padding:14px;margin:0 0 12px}
+.mut{color:var(--mut);font-size:14px}
+button{font:inherit;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--ac);background:var(--ac);color:var(--af);cursor:pointer}
+button.g{background:transparent;color:var(--ac)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--bl);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row button{flex:1}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.word{font:700 38px/1.2 Georgia,"Noto Serif KR",serif;margin:2px 0 8px;word-break:break-word}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;border:1px solid var(--ln);margin-right:6px;color:var(--mut)}
+.tag.n{border-color:var(--bad);color:var(--bad)}.tag.u{border-color:var(--bl);color:var(--bl)}
+.mr{border-top:1px solid var(--ln);padding:10px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{min-height:38px;padding:0 12px;background:transparent;color:var(--fg);border-color:var(--ln)}
+.chip.bad{border-color:var(--bad);color:var(--bad);font-weight:700}
+input[type=text]{width:100%;box-sizing:border-box;font:inherit;font-size:18px;min-height:48px;padding:0 12px;border-radius:6px;border:1px solid var(--ln);background:var(--bg);color:var(--fg)}
+.ok{color:var(--ok)}.no{color:var(--bad)}
+label{display:block;padding:6px 0}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px;margin-top:8px;border-radius:6px;border:1px solid var(--ln);background:var(--bg);color:var(--fg)}
+button:disabled{opacity:.4;cursor:default}
+</style></head><body><div id="app"></div>
+<script>
+const $=s=>document.querySelector(s),app=$('#app'),K='voc1';
+let D={words:[],newW:[],unk:{},done:{},streak:{},usyn:{},mode:'unk',pos:{},t:{},bt:0,wt:0},view='home',S,Q,msg='',syncMsg='',dirty=false,busy=false,TOK=null,TEXP=0,tc=null;
+const CID='464311821231-eev9s3b4celb87oj5buqdd7h2ue5j4ek.apps.googleusercontent.com',SC='https://www.googleapis.com/auth/drive.appdata',FN='vocab-data.json',DR='https://www.googleapis.com/drive/v3/',UP='https://www.googleapis.com/upload/drive/v3/';
+try{const r=localStorage.getItem(K);if(r)D=Object.assign(D,JSON.parse(r))}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const key=(w,m)=>w+'||'+m,isNew=w=>D.newW.includes(w),isDone=(w,m)=>!!D.done[key(w,m)];
+const isUnk=(x,m)=>!isDone(x.w,m.t)&&(isNew(x.w)||(D.unk[x.w]||[]).includes(m.t));
+const say=w=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(w);u.lang='en-US';speechSynthesis.speak(u)}catch(e){}};
+const idiom=m=>/^[A-Za-z]/.test(m.t);
+function parseVocab(t){const o=[];let c=null;for(const l of t.split(/\r?\n/)){
+ if(l.startsWith('### '))o.push(c={w:l.slice(4).replace(/[🔴🔵]/g,'').trim(),m:[]});
+ else if(c&&l.startsWith('- ')&&l.includes(' → ')){const i=l.indexOf(' → '),s=l.slice(i+3).trim();
+  c.m.push({t:l.slice(2,i).trim(),s:s.startsWith('(동의어 없음)')?[]:s.replace(/\[[^\]]*\]/g,'').split(',').map(x=>x.replace(/[🔴🔵]/g,'').trim()).filter(Boolean)})}}
+ return o}
+function parseState(t){let sec='',c=null;const nw=[],unk={};for(const l of t.split(/\r?\n/)){
+ if(l.startsWith('## ')){sec=l.slice(3);c=null}
+ else if(sec.startsWith('처음 보는 단어')&&l.startsWith('- '))nw.push(l.slice(2).trim());
+ else if(sec.startsWith('모르는 뜻')){if(l.startsWith('### '))unk[c=l.slice(4).trim()]=[];else if(c&&l.startsWith('- '))unk[c].push(l.slice(2).trim())}}
+ return{nw,unk}}
+async function load(fs,slot){fs=Array.from(fs);msg='';try{for(const f of fs){const t=await f.text();
+ if(/^# 영단어 암기 상태/m.test(t)&&slot!=='fv'){const s=parseState(t);Object.assign(D,{newW:s.nw,unk:s.unk,done:{},streak:{},usyn:{},pos:{},t:{},bt:Date.now()});msg+=`${f.name}: 상태를 불러왔고 기록은 초기화됐어요. `}
+ else if(t.includes(' → ')&&/^### /m.test(t)&&slot!=='fs'){D.words=parseVocab(t);D.wt=Date.now();msg+=`${f.name}: 단어 ${D.words.length}개를 불러왔어요. `}
+ else msg+=`${f.name}: 이 칸에 맞는 파일이 아니에요. `}}catch(e){msg='파일을 읽지 못했어요: '+e.message}
+ save();autoSync();render()}
+function targets(x){const u=x.m.filter(m=>isUnk(x,m));return D.mode==='all'?u.concat(x.m.filter(m=>!u.includes(m))):u}
+function queue(p){const syn=p%2===0,seen=p<3;return D.words.filter(x=>isNew(x.w)!==seen&&(syn?targets(x).some(m=>m.s.length):targets(x).length))}
+const PN=['','본 적 있는 단어 · 뜻','본 적 있는 단어 · 동의어','처음 보는 단어 · 뜻','처음 보는 단어 · 동의어'];
+const norm=s=>s.toLowerCase().replace(/[\s()\[\]〈〉<>~,.·]/g,'');
+function expand(t){const re=/([가-힣~]*)\[([^\]]+)\]([가-힣]*)/;return re.test(t)?[t.replace(re,(m,a,b,c)=>a+c),t.replace(re,(m,a,b,c)=>b+c)]:[t]}
+function cands(t){const s=new Set(),i=t.search(/[가-힣~〈(]/),b=/^[A-Za-z]/.test(t)&&i>0?t.slice(i):t;
+ for(const e of expand(b))for(const v of [e,e.replace(/[(\[〈][^)\]〉]*[)\]〉]/g,'')])for(const w of [v,v.replace(/^~\S*\s*/,'')]){
+  const n=norm(w);if(n)s.add(n);w.split(/[,/]/).forEach(p=>{const q=norm(p);if(q)s.add(q)})}
+ return s}
+const qmeans=x=>x.m.filter(m=>!isDone(x.w,m.t)&&(D.mode==='all'||isUnk(x,m)));
+function home(){view='home';const left=D.words.reduce((a,x)=>a+x.m.filter(m=>isUnk(x,m)).length,0);
+ app.innerHTML=`<h1>영단어 암기</h1>
+ <div class="pn"><b>동기화</b><p class="${ready()?'ok':'mut'}">${esc(syncMsg||'아직 동기화하지 않았어요')} · 단어 ${D.words.length}개${dirty?' · 저장 대기':''}</p><div class="row"><button data-a="sync">구글 동기화</button>${TOK?'<button class="g" data-a="logout">로그아웃</button>':''}</div></div>
+ <details class="pn"><summary><b>데이터 관리</b></summary><p class="mut">md 내용을 붙여넣어 불러오세요. 암기상태를 불러오면 암기 기록이 초기화돼요.</p><b>1. 단어장</b><textarea id="tv" rows="3" placeholder="영단어_단어장.md 내용"></textarea><div class="row"><button class="g" data-a="paste" data-s="fv">단어장 불러오기</button></div><b>2. 암기상태</b><textarea id="tt" rows="3" placeholder="영단어_암기상태.md 내용"></textarea><div class="row"><button class="g" data-a="paste" data-s="fs">암기상태 불러오기</button></div></details>
+ <p class="mut">${esc(msg)}</p>
+ <div class="pn">단어 ${D.words.length}개 · 처음 보는 단어 ${D.newW.length}개<br>남은 모르는 뜻 ${left}개 · 암기완료 ${Object.keys(D.done).length}개</div>
+ <div class="pn"><b>범위</b><label><input type="radio" name="md" value="unk" ${D.mode==='unk'?'checked':''}> 모르는 뜻만</label><label><input type="radio" name="md" value="all" ${D.mode==='all'?'checked':''}> 전체 대상</label></div>
+ <div class="pn"><b>암기 단계</b>${[1,2,3,4].map(p=>{const n=queue(p).length,r=D.pos[p]||0;return `<div class="row"><button data-a="phase" data-p="${p}" ${n?'':'disabled'}>${p}단계 ${PN[p]} (${n}개${r&&r<n?' · 이어서 '+(r+1):''})</button></div>`}).join('')}</div>
+ <div class="row"><button class="g" data-a="quiz">뜻 입력 퀴즈</button></div>`}
+function study(){const x=S.q[S.i],syn=S.p%2===0;
+ if(!x){D.pos[S.p]=0;save();app.innerHTML=`<div class="pn"><b>${S.p}단계를 끝냈어요</b><div class="row"><button data-a="phase" data-p="${S.p}">처음부터 다시</button><button class="g" data-a="home">홈으로</button></div></div>`;return}
+ const ts=S.ts=syn?targets(x).filter(m=>m.s.length):targets(x);
+ let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">${S.p}단계 · ${syn?'동의어':'뜻'} ${S.i+1}/${S.q.length}</span></div><div class="pn"><div class="word">${esc(x.w)} <button class="g" data-a="say" aria-label="발음 듣기">🔊</button></div>${isNew(x.w)?'<span class="tag n">처음 보는 단어</span>':''}`;
+ if(!syn)h+=S.show?ts.map(m=>`<div class="mr">${idiom(m)?'<span class="tag">숙어</span>':''}${isUnk(x,m)?'<span class="tag u">모르는 뜻</span>':''}${esc(m.t)}</div>`).join(''):`<div class="row"><button data-a="show">뜻 보기</button></div>`;
+ else h+=ts.map((m,j)=>`<div class="mr">${esc(m.t)}<div class="chips">${m.s.map((s,i)=>`<button class="chip ${(D.usyn[key(x.w,m.t)]||[]).includes(s)?'bad':''}" data-a="chip" data-j="${j}" data-i="${i}">${esc(s)}</button>`).join('')}</div></div>`).join('')+`<p class="mut">모르는 동의어를 누르면 표시돼요.</p>`;
+ h+=`<div class="row">${S.i?'<button class="g" data-a="prev">이전</button>':''}<button data-a="next">다음 단어</button></div>`;
+ app.innerHTML=h+'</div>'}
+function quiz(){const x=Q.q[Q.i];if(!x){app.innerHTML=`<div class="pn"><b>퀴즈가 끝났어요</b><p>정답 ${Q.ok}/${Q.q.length}</p><div class="row"><button data-a="quiz">한 번 더</button><button class="g" data-a="home">홈으로</button></div></div>`;return}
+ const r=Q.r;let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">퀴즈 ${Q.i+1}/${Q.q.length}</span></div><div class="pn"><div class="word">${esc(x.w)}</div>`;
+ if(!r)h+=`<input id="ans" type="text" placeholder="뜻 입력" autocomplete="off" autocapitalize="off"><div class="row"><button data-a="submit">확인</button><button class="g" data-a="skip">모르겠어요</button></div>`;
+ else h+=`<p class="${r.hit?'ok':'no'}"><b>${r.hit?'정답':'오답'}</b></p>`+x.m.map(m=>`<div class="mr">${esc(m.t)} <span class="mut">${isDone(x.w,m.t)?'암기완료':(D.streak[key(x.w,m.t)]||0)+'/4'}</span></div>`).join('')+`<div class="row"><button data-a="qnext">다음</button></div>`;
+ app.innerHTML=h+'</div>'}
+function render(){({home,study,quiz})[view]();const a=$('#ans');if(a)a.focus()}
+function grade(x,v){const ms=qmeans(x),hit=v&&ms.find(m=>cands(m.t).has(v));
+ if(hit){const k=key(x.w,hit.t);D.streak[k]=(D.streak[k]||0)+1;if(D.streak[k]>=4)D.done[k]=1;D.t['s:'+k]=Date.now();Q.ok++}
+ else ms.forEach(m=>{const k=key(x.w,m.t);D.streak[k]=0;D.t['s:'+k]=Date.now()});
+ Q.r={hit};save();render()}
+const ready=()=>TOK&&Date.now()<TEXP,H=()=>({Authorization:'Bearer '+TOK});
+function login(cb){if(!window.google||!google.accounts){syncMsg='구글 로그인 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하세요.';return render()}
+ tc=tc||google.accounts.oauth2.initTokenClient({client_id:CID,scope:SC,callback:r=>{if(r.access_token){TOK=r.access_token;TEXP=Date.now()+(r.expires_in-60)*1000;cb&&cb()}else{syncMsg='로그인에 실패했어요';render()}}});
+ tc.requestAccessToken({prompt:''})}
+function merge(L,R){const wb=(R.wt||0)>(L.wt||0)?R:L,sb=(R.bt||0)>(L.bt||0)?R:L,M=Object.assign({},L,{words:wb.words||[],wt:wb.wt||0,newW:sb.newW||[],unk:sb.unk||{},bt:sb.bt||0,streak:{},done:{},usyn:{},pos:{},t:{}});
+ for(const id of new Set([...Object.keys(L.t||{}),...Object.keys(R.t||{})])){const a=(L.t||{})[id]||0,b=(R.t||{})[id]||0,src=b>a?R:L,ts=Math.max(a,b),k=id.slice(2);if(ts<M.bt)continue;
+  if(id[0]==='s'){if(src.streak&&k in src.streak)M.streak[k]=src.streak[k];if(src.done&&k in src.done)M.done[k]=src.done[k]}
+  else if(id[0]==='u'){if(src.usyn&&k in src.usyn)M.usyn[k]=src.usyn[k]}
+  else if(id[0]==='p'){if(src.pos&&k in src.pos)M.pos[k]=src.pos[k]}
+  M.t[id]=ts}
+ return M}
+async function api(u,o){const r=await fetch(u,o);if(!r.ok){let m=r.status;try{m=(await r.json()).error.message}catch(e){}throw Error(m)}return r}
+async function sync(){if(busy)return;if(!ready())return login(sync);busy=true;syncMsg='동기화 중…';render();
+ try{const q=await(await api(DR+'files?spaces=appDataFolder&fields=files(id)&q='+encodeURIComponent("name='"+FN+"'"),{headers:H()})).json(),id=q.files[0]&&q.files[0].id;
+  if(id)D=merge(D,await(await api(DR+'files/'+id+'?alt=media',{headers:H()})).json());
+  else if(!D.words.length)throw Error('드라이브에 데이터가 없어요. 데이터 관리에서 붙여넣은 뒤 동기화하세요');
+  const b=JSON.stringify(D);
+  if(id)await api(UP+'files/'+id+'?uploadType=media',{method:'PATCH',headers:Object.assign({'Content-Type':'application/json'},H()),body:b});
+  else{const d='b'+Date.now();await api(UP+'files?uploadType=multipart',{method:'POST',headers:Object.assign({'Content-Type':'multipart/related; boundary='+d},H()),body:`--${d}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify({name:FN,parents:['appDataFolder']})}\r\n--${d}\r\nContent-Type: application/json\r\n\r\n${b}\r\n--${d}--`})}
+  save();dirty=false;syncMsg='동기화됨 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})}
+ catch(e){syncMsg='동기화 실패: '+e.message;dirty=true}
+ busy=false;render()}
+function autoSync(){if(ready()&&!busy)sync();else{dirty=true;if(!ready()&&view==='home')render()}}
+const act={
+ home(){autoSync();home()},
+ sync(){sync()},
+ logout(){try{google.accounts.oauth2.revoke(TOK)}catch(e){}TOK=null;syncMsg='로그아웃했어요';render()},
+ phase(d){const p=+d.p,q=queue(p);if(!q.length){msg='이 단계에 암기할 단어가 없어요.';return home()}const i=D.pos[p]||0;S={p,q,i:i<q.length?i:0,show:false};view='study';say(S.q[S.i].w);render()},
+ show(){S.show=true;render()},say(){say(S.q[S.i].w)},
+ chip(d){const x=S.q[S.i],m=S.ts[d.j],k=key(x.w,m.t),s=m.s[d.i],a=D.usyn[k]=D.usyn[k]||[],p=a.indexOf(s);p<0?a.push(s):a.splice(p,1);D.t['u:'+k]=Date.now();save();render()},
+ next(){S.i++;S.show=false;D.pos[S.p]=S.i;D.t['p:'+S.p]=Date.now();save();if(S.q[S.i])say(S.q[S.i].w);else autoSync();render()},
+ prev(){if(S.i){S.i--;S.show=false;D.pos[S.p]=S.i;D.t['p:'+S.p]=Date.now();save();say(S.q[S.i].w);render()}},
+ paste(d){const t=$(d.s==='fv'?'#tv':'#tt').value;if(!t.trim()){msg='붙여넣은 내용이 없어요.';return home()}load([{name:'붙여넣기',text:async()=>t}],d.s)},
+ quiz(){const p=D.words.filter(x=>qmeans(x).length);if(!p.length){msg='퀴즈로 낼 단어가 없어요. 파일을 먼저 불러오세요.';return home()}
+  for(let i=p.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[p[i],p[j]]=[p[j],p[i]]}
+  Q={q:p.slice(0,20),i:0,ok:0,r:null};view='quiz';render()},
+ submit(){const v=norm($('#ans').value);if(v)grade(Q.q[Q.i],v)},
+ skip(){grade(Q.q[Q.i],'')},
+ qnext(){Q.i++;Q.r=null;if(!Q.q[Q.i])autoSync();render()}};
+app.onclick=e=>{const a=e.target.closest('[data-a]');if(a)act[a.dataset.a](a.dataset)};
+app.onchange=e=>{if(e.target.name==='md'){D.mode=e.target.value;save()}};
+app.onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='ans')act.submit()};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+home();
+</script></body></html>
