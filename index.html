@@ -29,18 +29,28 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--bl);outline-off
 input[type=text],input[type=number]{width:100%;box-sizing:border-box;font:inherit;font-size:18px;min-height:48px;padding:0 12px;border-radius:6px;border:1px solid var(--ln);background:var(--bg);color:var(--fg)}
 .ok{color:var(--ok)}.no{color:var(--bad)}
 label{display:block;padding:6px 0}
+.flipw{perspective:1400px;margin:0 0 12px}
+.flipin{position:relative;height:calc(100vh - 190px);height:calc(100dvh - 190px);min-height:320px;transform-style:preserve-3d;transition:transform .5s}
+.flipin.flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--pn);border:1px solid var(--ln);border-radius:10px;display:flex;overflow:auto;box-sizing:border-box;padding:18px;text-align:center}
+.back{transform:rotateY(180deg)}.face .in{margin:auto;width:100%}.face .word{font-size:46px}
+@keyframes inR{from{transform:translateX(70%);opacity:0}to{transform:none;opacity:1}}
+@keyframes inL{from{transform:translateX(-70%);opacity:0}to{transform:none;opacity:1}}
+.inR{animation:inR .28s ease-out}.inL{animation:inL .28s ease-out}
+.outL,.outR{transition:transform .2s,opacity .2s;opacity:0}.outL{transform:translateX(-70%)}.outR{transform:translateX(70%)}
+@media (prefers-reduced-motion:reduce){.flipin{transition:none}.inR,.inL{animation:none}.outL,.outR{transition:none}}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px;margin-top:8px;border-radius:6px;border:1px solid var(--ln);background:var(--bg);color:var(--fg)}
 button:disabled{opacity:.4;cursor:default}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s),app=$('#app'),K='voc1';
-let D={words:[],newW:[],unk:{},done:{},streak:{},usyn:{},mode:'unk',pos:{},t:{},bt:0,wt:0,ex:[],et:0,set:{qn:20,bn:0}},view='home',S,Q,msg='',syncMsg='',dirty=false,busy=false,TOK=null,TEXP=0,tc=null;
+let D={words:[],newW:[],unk:{},done:{},streak:{},usyn:{},mode:'unk',pos:{},t:{},bt:0,wt:0,ex:[],et:0,set:{qn:20,dn:20}},view='home',S,Q,DV,msg='',syncMsg='',dirty=false,busy=false,TOK=null,TEXP=0,tc=null;
 const CID='464311821231-eev9s3b4celb87oj5buqdd7h2ue5j4ek.apps.googleusercontent.com',SC='https://www.googleapis.com/auth/drive.appdata',FN='vocab-data.json',DR='https://www.googleapis.com/drive/v3/',UP='https://www.googleapis.com/upload/drive/v3/';
 try{const r=localStorage.getItem(K);if(r)D=Object.assign(D,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const key=(w,m)=>w+'||'+m,isNew=w=>D.newW.includes(w),isDone=(w,m)=>!!D.done[key(w,m)];
+const DN=()=>D.set.dn||20,key=(w,m)=>w+'||'+m,isNew=w=>D.newW.includes(w),isDone=(w,m)=>!!D.done[key(w,m)];
 const isUnk=(x,m)=>!isDone(x.w,m.t)&&(isNew(x.w)||(D.unk[x.w]||[]).includes(m.t));
 const say=w=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(w);u.lang='en-US';speechSynthesis.speak(u)}catch(e){}};
 const idiom=m=>/^[A-Za-z]/.test(m.t);
@@ -78,23 +88,28 @@ function home(){view='home';const left=D.words.reduce((a,x)=>a+x.m.filter(m=>isU
  <p class="mut">${esc(msg)}</p>
  <div class="pn">단어 ${D.words.length}개 · 처음 보는 단어 ${D.newW.length}개<br>남은 모르는 뜻 ${left}개 · 암기완료 ${Object.keys(D.done).length}개</div>
  <div class="pn"><b>범위</b><label><input type="radio" name="md" value="unk" ${D.mode==='unk'?'checked':''}> 모르는 뜻만</label><label><input type="radio" name="md" value="all" ${D.mode==='all'?'checked':''}> 전체 대상</label></div>
- <div class="pn"><b>암기 단계</b>${[1,2,3,4].map(p=>{const n=queue(p).length,r=D.pos[p]||0;return `<div class="row"><button data-a="phase" data-p="${p}" ${n?'':'disabled'}>${p}단계 ${PN[p]} (${n}개${r&&r<n?' · 이어서 '+(r+1):''})</button></div>`}).join('')}</div>
+ <div class="pn"><b>암기 단계</b>${[1,2,3,4].map(p=>{const n=queue(p).length;return `<div class="row"><button data-a="phase" data-p="${p}" ${n?'':'disabled'}>${p}단계 ${PN[p]} (${n}개 · Day ${Math.ceil(n/DN())}개)</button></div>`}).join('')}</div>
  <div class="row"><button class="g" data-a="quiz">뜻 입력 퀴즈</button><button class="g" data-a="sentq">문장 퀴즈 (4지선다)</button></div>
  <div class="row"><button class="g" data-a="settings">설정</button></div>`}
-function study(){const x=S.q[S.i],syn=S.p%2===0,fin=S.i>=S.q.length;
- if(!x||S.i>=S.end){if(fin){D.pos[S.p]=0;D.t['p:'+S.p]=Date.now();save()}app.innerHTML=`<div class="pn"><b>${fin?S.p+'단계를 끝냈어요':'이번 묶음을 끝냈어요 ('+S.i+'/'+S.q.length+')'}</b><div class="row"><button data-a="phase" data-p="${S.p}">${fin?'처음부터 다시':'다음 묶음 계속'}</button><button class="g" data-a="home">홈으로</button></div></div>`;return}
- const ts=S.ts=syn?targets(x).filter(m=>m.s.length):targets(x);
- let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">${S.p}단계 · ${syn?'동의어':'뜻'} ${S.i+1}/${S.q.length}</span></div><div class="pn"><div class="word">${esc(x.w)} <button class="g" data-a="say" aria-label="발음 듣기">🔊</button></div>${isNew(x.w)?'<span class="tag n">처음 보는 단어</span>':''}`;
- if(!syn)h+=S.show?ts.map(m=>`<div class="mr">${idiom(m)?'<span class="tag">숙어</span>':''}${isUnk(x,m)?'<span class="tag u">모르는 뜻</span>':''}${esc(m.t)}</div>`).join(''):`<div class="row"><button data-a="show">뜻 보기</button></div>`;
- else h+=ts.map((m,j)=>`<div class="mr">${esc(m.t)}<div class="chips">${m.s.map((s,i)=>`<button class="chip ${(D.usyn[key(x.w,m.t)]||[]).includes(s)?'bad':''}" data-a="chip" data-j="${j}" data-i="${i}">${esc(s)}</button>`).join('')}</div></div>`).join('')+`<p class="mut">모르는 동의어를 누르면 표시돼요.</p>`;
- h+=`<div class="row">${S.i?'<button class="g" data-a="prev">이전</button>':''}<button data-a="next">다음 단어</button></div>`;
- app.innerHTML=h+'</div>'}
+function daysv(){const p=DV.p,q=queue(p),dn=DN(),nd=Math.ceil(q.length/dn);
+ let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">${p}단계 · ${PN[p]}</span></div><div class="pn"><b>Day를 고르세요</b> <span class="mut">(Day당 ${dn}개, 설정에서 변경)</span></div>`;
+ for(let d=1;d<=nd;d++){const len=Math.min(dn,q.length-(d-1)*dn),r=D.pos[p+'-'+d]||0;h+=`<div class="row"><button class="${r>=len?'g':''}" data-a="day" data-d="${d}">Day ${d} · ${len}개${r>=len?' · 완료 ✓':r?' · '+r+'/'+len:''}</button></div>`}
+ app.innerHTML=h}
+function study(){const x=S.q[S.i],syn=S.p%2===0,k=S.p+'-'+S.d;
+ if(!x){D.pos[k]=S.q.length;D.t['p:'+k]=Date.now();save();app.innerHTML=`<div class="pn"><b>Day ${S.d}를 끝냈어요</b><div class="row">${S.d<S.nd?`<button data-a="day" data-d="${S.d+1}">Day ${S.d+1} 시작</button>`:''}<button class="g" data-a="phase" data-p="${S.p}">Day 목록</button><button class="g" data-a="home">홈으로</button></div></div>`;return}
+ const ts=S.ts=syn?targets(x).filter(m=>m.s.length):targets(x),cls=S.anim||'';S.anim='';
+ const back=ts.map((m,j)=>syn?`<div class="mr">${esc(m.t)}<div class="chips">${m.s.map((s,i)=>`<button class="chip ${(D.usyn[key(x.w,m.t)]||[]).includes(s)?'bad':''}" data-a="chip" data-j="${j}" data-i="${i}">${esc(s)}</button>`).join('')}</div></div>`:`<div class="mr">${idiom(m)?'<span class="tag">숙어</span>':''}${isUnk(x,m)?'<span class="tag u">모르는 뜻</span>':''}${esc(m.t)}</div>`).join('');
+ app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">${S.p}단계 · Day ${S.d} · ${syn?'동의어':'뜻'} ${S.i+1}/${S.q.length}</span></div>
+ <div class="flipw ${cls}"><div class="flipin ${S.show?'flip':''}" id="card"><div class="face"><div class="in"><div class="word">${esc(x.w)}</div>${isNew(x.w)?'<span class="tag n">처음 보는 단어</span>':''}<div><button class="g" data-a="say" aria-label="발음 듣기">🔊 발음</button></div><p class="mut">화면을 누르면 카드가 뒤집혀요</p></div></div><div class="face back"><div class="in">${back}</div></div></div></div>
+ <div class="row"><button class="g" data-a="prev">이전</button><button data-a="next">다음 단어</button></div>`}
+function go(dir){if(S.busy)return;const n=S.i+dir;if(n<0)return;const c=document.querySelector('.flipw');S.busy=true;if(c)c.classList.add(dir>0?'outL':'outR');
+ setTimeout(()=>{S.busy=false;S.i=n;S.show=false;S.anim=dir>0?'inR':'inL';const k=S.p+'-'+S.d;D.pos[k]=Math.min(S.i,S.q.length);D.t['p:'+k]=Date.now();save();if(S.q[S.i])say(S.q[S.i].w);else autoSync();render()},c?200:0)}
 function quiz(){if(Q.type==='s')return sq();const x=Q.q[Q.i];if(!x){app.innerHTML=`<div class="pn"><b>퀴즈가 끝났어요</b><p>정답 ${Q.ok}/${Q.q.length}</p><div class="row"><button data-a="quiz">한 번 더</button><button class="g" data-a="home">홈으로</button></div></div>`;return}
  const r=Q.r;let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">퀴즈 ${Q.i+1}/${Q.q.length} · ${qctl()}</span></div><div class="pn"><div class="word">${esc(x.w)}</div>`;
  if(!r)h+=`<input id="ans" type="text" placeholder="뜻 입력" autocomplete="off" autocapitalize="off"><div class="row"><button data-a="submit">확인</button><button class="g" data-a="skip">모르겠어요</button></div>`;
  else h+=`<p class="${r.hit?'ok':'no'}"><b>${r.hit?'정답':'오답'}</b></p>`+x.m.map(m=>`<div class="mr">${esc(m.t)} <span class="mut">${isDone(x.w,m.t)?'암기완료':(D.streak[key(x.w,m.t)]||0)+'/4'}</span></div>`).join('')+`<div class="row"><button data-a="qnext">다음</button></div>`;
  app.innerHTML=h+'</div>'}
-function render(){({home,study,quiz,set:setv})[view]();const a=$('#ans');if(a)a.focus()}
+function render(){({home,study,quiz,set:setv,days:daysv})[view]();const a=$('#ans');if(a)a.focus()}
 function grade(x,v){const ms=qmeans(x),hit=v&&ms.find(m=>cands(m.t).has(v));
  if(hit){const k=key(x.w,hit.t);D.streak[k]=(D.streak[k]||0)+1;if(D.streak[k]>=4)D.done[k]=1;D.t['s:'+k]=Date.now();Q.ok++}
  else ms.forEach(m=>{const k=key(x.w,m.t);D.streak[k]=0;D.t['s:'+k]=Date.now()});
@@ -149,7 +164,7 @@ function sq(){const x=Q.q[Q.i];
  h+=x.ch.map((c,i)=>`<div class="row"><button class="${r&&c.ok?'':'g'}" data-a="pick" data-i="${i}">${esc(c.t)}${r&&c.ok?' ✓':''}${r&&r.i===i&&!c.ok?' ✗':''}</button></div>`).join('');
  if(r)h+=`<p class="${r.hit?'ok':'no'}"><b>${r.hit?'정답':'오답'}</b></p><div class="mr">${esc(x.k)}<br><span class="mut">${esc(x.w)} · ${esc(x.m)} → ${esc(x.ans)}</span></div><div class="row"><button data-a="qnext">다음</button></div>`;
  app.innerHTML=h+'</div>'}
-function setv(){view='set';app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><b>설정</b><span></span></div><div class="pn"><label>퀴즈 문제 수 (5~100)<input id="sq" type="number" min="5" max="100" value="${D.set.qn}"></label><label>한 번에 암기할 단어 수 (0은 전체, 최대 200)<input id="sb" type="number" min="0" max="200" value="${D.set.bn}"></label><p class="mut">값은 입력하면 바로 저장돼요. 퀴즈 중에도 문제 수를 바꿀 수 있어요.</p></div>`}
+function setv(){view='set';app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><b>설정</b><span></span></div><div class="pn"><label>퀴즈 문제 수 (5~100)<input id="sq" type="number" min="5" max="100" value="${D.set.qn}"></label><label>Day당 단어 수 (5~200)<input id="sd" type="number" min="5" max="200" value="${DN()}"></label><p class="mut">값은 입력하면 바로 저장돼요. 퀴즈 중에도 문제 수를 바꿀 수 있어요.</p></div>`}
 const act={
  home(){autoSync();home()},
  sync(){sync()},
@@ -160,21 +175,24 @@ const act={
   if(!p.length){msg='문장 퀴즈로 낼 예문이 없어요. 데이터 관리에서 예문을 불러오세요.';return home()}
   Q={type:'s',pool:shuf(p),q:[],i:0,ok:0,r:null};fillQ(D.set.qn);view='quiz';render()},
  logout(){try{google.accounts.oauth2.revoke(TOK)}catch(e){}TOK=null;syncMsg='로그아웃했어요';render()},
- phase(d){const p=+d.p,q=queue(p);if(!q.length){msg='이 단계에 암기할 단어가 없어요.';return home()}const i=D.pos[p]||0;const st=i<q.length?i:0,bn=D.set.bn;S={p,q,i:st,end:bn?Math.min(q.length,st+bn):q.length,show:false};view='study';say(S.q[S.i].w);render()},
- show(){S.show=true;render()},say(){say(S.q[S.i].w)},
- chip(d){const x=S.q[S.i],m=S.ts[d.j],k=key(x.w,m.t),s=m.s[d.i],a=D.usyn[k]=D.usyn[k]||[],p=a.indexOf(s);p<0?a.push(s):a.splice(p,1);D.t['u:'+k]=Date.now();save();render()},
- next(){S.i++;S.show=false;D.pos[S.p]=S.i;D.t['p:'+S.p]=Date.now();save();if(S.i<S.end)say(S.q[S.i].w);else autoSync();render()},
- prev(){if(S.i){S.i--;S.show=false;D.pos[S.p]=S.i;D.t['p:'+S.p]=Date.now();save();say(S.q[S.i].w);render()}},
- paste(d){const t=$({fv:'#tv',fs:'#tt',fe:'#te'}[d.s]).value;if(!t.trim()){msg='붙여넣은 내용이 없어요.';return home()}load([{name:'붙여넣기',text:async()=>t}],d.s)},
+ phase(d){const p=+d.p;if(!queue(p).length){msg='이 단계에 암기할 단어가 없어요.';return home()}DV={p};view='days';render()},
+ day(d){const p=DV.p,q=queue(p),dn=DN(),n=+d.d,w=q.slice((n-1)*dn,n*dn);if(!w.length){msg='이 Day에 단어가 없어요.';return home()}const r=D.pos[p+'-'+n]||0;S={p,d:n,nd:Math.ceil(q.length/dn),q:w,i:r<w.length?r:0,show:false};view='study';say(w[S.i].w);render()},
+ flip(){if(S.busy)return;S.show=!S.show;const c=$('#card');if(c)c.classList.toggle('flip',S.show)},
+ say(){say(S.q[S.i].w)},
+ chip(d,el){const x=S.q[S.i],m=S.ts[d.j],k=key(x.w,m.t),s=m.s[d.i],a=D.usyn[k]=D.usyn[k]||[],p=a.indexOf(s);p<0?a.push(s):a.splice(p,1);D.t['u:'+k]=Date.now();save();el.classList.toggle('bad')},
+ next(){go(1)},prev(){go(-1)},
  quiz(){const p=D.words.filter(x=>qmeans(x).length);if(!p.length){msg='퀴즈로 낼 단어가 없어요. 파일을 먼저 불러오세요.';return home()}
   for(let i=p.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[p[i],p[j]]=[p[j],p[i]]}
   Q={type:'w',pool:p,q:[],i:0,ok:0,r:null};fillQ(D.set.qn);view='quiz';render()},
  submit(){const v=norm($('#ans').value);if(v)grade(Q.q[Q.i],v)},
  skip(){grade(Q.q[Q.i],'')},
  qnext(){Q.i++;Q.r=null;if(!Q.q[Q.i])autoSync();render()}};
-app.onclick=e=>{const a=e.target.closest('[data-a]');if(a)act[a.dataset.a](a.dataset)};
-app.onchange=e=>{if(e.target.name==='md'){D.mode=e.target.value;save()}else if(e.target.id==='sq'){D.set.qn=Math.min(100,Math.max(5,Math.floor(+e.target.value)||20));save()}else if(e.target.id==='sb'){D.set.bn=Math.min(200,Math.max(0,Math.floor(+e.target.value)||0));save()}};
+app.onclick=e=>{if(Date.now()-((S&&S.swiped)||0)<400)return;const a=e.target.closest('[data-a]');if(a)act[a.dataset.a](a.dataset,a);else if(view==='study'&&S.q[S.i]&&!e.target.closest('summary,textarea,input'))act.flip()};
+app.onchange=e=>{if(e.target.name==='md'){D.mode=e.target.value;save()}else if(e.target.id==='sq'){D.set.qn=Math.min(100,Math.max(5,Math.floor(+e.target.value)||20));save()}else if(e.target.id==='sd'){D.set.dn=Math.min(200,Math.max(5,Math.floor(+e.target.value)||20));save()}};
 app.onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='ans')act.submit()};
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&view==='study'&&S.q[S.i]&&!/^(BUTTON|INPUT|TEXTAREA)$/.test(e.target.tagName)){e.preventDefault();go(1)}});
+let tx=0,ty=0;app.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+app.addEventListener('touchend',e=>{if(view!=='study'||!S.q[S.i])return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){S.swiped=Date.now();go(dx<0?1:-1)}},{passive:true});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 home();
 </script></body></html>
