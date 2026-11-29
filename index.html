@@ -102,7 +102,7 @@ function daysv(){const p=DV.p,q=queue(p),dn=DN(),nd=Math.ceil(q.length/dn);
  for(let d=1;d<=nd;d++){const len=Math.min(dn,q.length-(d-1)*dn),r=D.pos[p+'-'+d]||0;h+=`<div class="row"><button class="${r>=len?'g':''}" data-a="day" data-d="${d}">Day ${d} · ${len}개${r>=len?' · 완료 ✓':r?' · '+r+'/'+len:''}</button></div>`}
  app.innerHTML=h}
 function study(){const x=S.q[S.i],syn=S.p%2===0,k=S.p+'-'+S.d;
- if(!x){D.pos[k]=S.q.length;D.t['p:'+k]=Date.now();save();if(startQuiz())return;app.innerHTML=`<div class="pn"><b>Day ${S.d}를 끝냈어요</b><p class="mut">낼 퀴즈가 없어요${S.p%2?'':' (예문을 불러왔는지 확인하세요)'}.</p><div class="row">${S.d<S.nd?`<button data-a="day" data-d="${S.d+1}">Day ${S.d+1} 시작</button>`:''}<button class="g" data-a="phase" data-p="${S.p}">Day 목록</button><button class="g" data-a="home">홈으로</button></div></div>`;return}
+ if(!x){D.pos[k]=S.q.length;D.t['p:'+k]=Date.now();save();app.innerHTML=`<div class="pn"><b>Day ${S.d} 학습을 마쳤어요</b>${S.note?`<p class="no">${esc(S.note)}</p>`:'<p class="mut">다시 학습하거나 퀴즈로 확인하세요.</p>'}<div class="row"><button data-a="restudy">재학습</button><button data-a="rq">퀴즈 풀기</button></div><div class="row"><button class="g" data-a="phase" data-p="${S.p}">Day 목록</button><button class="g" data-a="home">홈으로</button></div></div>`;return}
  const ts=S.ts=syn?targets(x).filter(m=>m.s.length):targets(x),cls=S.anim||'';S.anim='';
  const back=ts.map((m,j)=>syn?`<div class="mr">${esc(m.t)}<div class="chips">${m.s.map((s,i)=>`<button class="chip ${(D.usyn[key(x.w,m.t)]||[]).includes(s)?'bad':''}" data-a="chip" data-j="${j}" data-i="${i}">${esc(s)}</button>`).join('')}</div></div>`:`<div class="mr">${idiom(m)?'<span class="tag">숙어</span>':''}${isUnk(x,m)?'<span class="tag u">모르는 뜻</span>':''}${esc(m.t)}</div>`).join('');
  app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">${S.p}단계 · Day ${S.d} · ${syn?'동의어':'뜻'} ${S.i+1}/${S.q.length}</span></div>
@@ -111,7 +111,7 @@ function study(){const x=S.q[S.i],syn=S.p%2===0,k=S.p+'-'+S.d;
 function go(dir){if(S.busy)return;const n=S.i+dir;if(n<0)return;const c=document.querySelector('.flipw');S.busy=true;if(c)c.classList.add(dir>0?'outL':'outR');
  setTimeout(()=>{S.busy=false;S.i=n;S.show=false;S.anim=dir>0?'inR':'inL';const k=S.p+'-'+S.d;D.pos[k]=Math.min(S.i,S.q.length);D.t['p:'+k]=Date.now();save();if(S.q[S.i])say(S.q[S.i].w);else autoSync();render()},c?200:0)}
 function quiz(){if(Q.type==='s')return sq();const x=Q.q[Q.i];if(!x){app.innerHTML=qend();return}
- const r=Q.r;let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">퀴즈 ${Q.i+1}/${Q.q.length} · ${qctl()}</span></div><div class="pn"><div class="word">${esc(x.w)}</div>`;
+ const r=Q.r;let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">퀴즈 ${Q.i+1}/${Q.q.length}</span></div><div class="pn"><div class="word">${esc(x.w)}</div>`;
  if(!r)h+=`<input id="ans" type="text" placeholder="뜻 입력" autocomplete="off" autocapitalize="off"><div class="row"><button data-a="submit">확인</button><button class="g" data-a="skip">모르겠어요</button></div>`;
  else h+=`<p class="${r.hit?'ok':'no'}"><b>${r.hit?'정답':'오답'}</b></p>`+x.m.map(m=>`<div class="mr">${esc(m.t)} <span class="mut">${isDone(x.w,m.t)?'암기완료':(D.streak[key(x.w,m.t)]||0)+'/4'}</span></div>`).join('')+`<div class="row"><button data-a="qnext">다음</button></div>`;
  app.innerHTML=h+'</div>'}
@@ -165,24 +165,23 @@ function fillQ(n){while(Q.q.length<n&&Q.pool.length){const it=Q.pool.shift(),q=Q
 const qend=()=>`<div class="pn"><b>Day ${Q.d} 퀴즈가 끝났어요</b><p>정답 ${Q.ok}/${Q.q.length}</p><div class="row">${Q.d<Q.nd?`<button data-a="day" data-d="${Q.d+1}">Day ${Q.d+1} 시작</button>`:''}<button class="g" data-a="rq">다시 풀기</button><button class="g" data-a="phase" data-p="${Q.p}">Day 목록</button><button class="g" data-a="home">홈으로</button></div></div>`;
 function startQuiz(){if(!S||!S.q)return false;const type=S.p%2?'w':'s';let p;
  if(type==='w')p=shuf(S.q.filter(x=>qmeans(x).length));
- else{const set=new Set(S.q.map(x=>x.w));p=shuf(D.ex.filter(x=>{if(!set.has(x.w))return false;const w=D.words.find(a=>a.w===x.w),m=w&&w.m.find(m=>m.t===x.m);return m&&m.s.length&&w.m.length>1&&!isDone(x.w,x.m)&&(D.mode==='all'||isUnk(w,m))}))}
- Q={type,pool:p,q:[],i:0,ok:0,r:null,p:S.p,d:S.d,nd:S.nd};fillQ(D.set.qn);if(!Q.q.length)return false;view='quiz';render();return true}
-const qctl=()=>`문제 수 <button class="chip" data-a="qn" data-d="-5" aria-label="문제 수 줄이기">−</button> ${D.set.qn} <button class="chip" data-a="qn" data-d="5" aria-label="문제 수 늘리기">+</button>`;
+ else{const first=[],rest=[];S.q.forEach(x=>{if(x.m.length<2)return;const ok=targets(x).filter(m=>m.s.length).map(m=>m.t);shuf(D.ex.filter(e=>e.w===x.w&&ok.includes(e.m))).forEach((e,i)=>(i?rest:first).push(e))});p=shuf(first).concat(shuf(rest))}
+ Q={type,pool:p,q:[],i:0,ok:0,r:null,p:S.p,d:S.d,nd:S.nd};fillQ(S.q.length);if(!Q.q.length)return false;view='quiz';render();return true}
 function sq(){const x=Q.q[Q.i];
  if(!x){app.innerHTML=qend();return}
  const r=Q.r,eh=esc(x.e).replace(new RegExp('\\b'+x.sf+'\\b','i'),m=>`<u>${m}</u>`);
- let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">문장 퀴즈 ${Q.i+1}/${Q.q.length} · ${qctl()}</span></div><div class="pn"><p style="font-size:19px;line-height:1.6">${eh}</p><p class="mut">밑줄 친 “${esc(x.sf)}”의 의미와 가장 가까운 것은?</p>`;
+ let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">문장 퀴즈 ${Q.i+1}/${Q.q.length}</span></div><div class="pn"><p style="font-size:19px;line-height:1.6">${eh}</p><p class="mut">밑줄 친 “${esc(x.sf)}”의 의미와 가장 가까운 것은?</p>`;
  h+=x.ch.map((c,i)=>`<div class="row"><button class="${r&&c.ok?'':'g'}" data-a="pick" data-i="${i}">${esc(c.t)}${r&&c.ok?' ✓':''}${r&&r.i===i&&!c.ok?' ✗':''}</button></div>`).join('');
  if(r)h+=`<p class="${r.hit?'ok':'no'}"><b>${r.hit?'정답':'오답'}</b></p><div class="mr">${esc(x.k)}<br><span class="mut">${esc(x.w)} · ${esc(x.m)} → ${esc(x.ans)}</span></div><div class="row"><button data-a="qnext">다음</button></div>`;
  app.innerHTML=h+'</div>'}
-function setv(){view='set';app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><b>설정</b><span></span></div><div class="pn"><label>퀴즈 문제 수 (5~100)<input id="sq" type="number" min="5" max="100" value="${D.set.qn}"></label><label>Day당 단어 수 (5~200)<input id="sd" type="number" min="5" max="200" value="${DN()}"></label><p class="mut">값은 입력하면 바로 저장돼요. 퀴즈 중에도 문제 수를 바꿀 수 있어요.</p></div>`}
+function setv(){view='set';app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><b>설정</b><span></span></div><div class="pn"><label>Day당 단어 수 (5~200)<input id="sd" type="number" min="5" max="200" value="${DN()}"></label><p class="mut">값은 입력하면 바로 저장돼요. 퀴즈 문제 수는 Day의 단어 수와 같아요.</p></div>`}
 const act={
  home(){autoSync();home()},
  sync(){sync()},
  settings(){setv()},
- qn(d){D.set.qn=Math.min(100,Math.max(5,D.set.qn+ +d.d));if(Q.q.length>D.set.qn)Q.q.length=Math.max(Q.i+1,D.set.qn);else fillQ(D.set.qn);save();render()},
  pick(d){if(Q.r)return;const c=Q.q[Q.i].ch[+d.i];if(c.ok)Q.ok++;Q.r={hit:c.ok,i:+d.i};render()},
- rq(){if(!startQuiz())home()},
+ rq(){S.note='';if(!startQuiz()){S.note='이 Day에는 낼 퀴즈가 없어요'+(S.p%2?'':' (예문을 불러왔는지 확인하세요)')+'.';render()}},
+ restudy(){S.i=0;S.show=false;S.note='';S.anim='inL';D.pos[S.p+'-'+S.d]=0;D.t['p:'+S.p+'-'+S.d]=Date.now();save();render()},
  logout(){try{google.accounts.oauth2.revoke(TOK)}catch(e){}TOK=null;syncMsg='로그아웃했어요';render()},
  phase(d){const p=+d.p;if(!queue(p).length){msg='이 단계에 암기할 단어가 없어요.';return home()}DV={p};view='days';render()},
  day(d){const p=DV.p,q=queue(p),dn=DN(),n=+d.d,w=q.slice((n-1)*dn,n*dn);if(!w.length){msg='이 Day에 단어가 없어요.';return home()}const r=D.pos[p+'-'+n]||0;S={p,d:n,nd:Math.ceil(q.length/dn),q:w,i:r<w.length?r:0,show:false};view='study';say(w[S.i].w);render()},
@@ -194,7 +193,7 @@ const act={
  skip(){grade(Q.q[Q.i],'')},
  qnext(){Q.i++;Q.r=null;if(!Q.q[Q.i])autoSync();render()}};
 app.onclick=e=>{if(Date.now()-((S&&S.swiped)||0)<400)return;const a=e.target.closest('[data-a]');if(a)act[a.dataset.a](a.dataset,a);else if(view==='study'&&S.q[S.i]&&!e.target.closest('summary,textarea,input'))act.flip()};
-app.onchange=e=>{if(e.target.name==='md'){D.mode=e.target.value;save()}else if(e.target.id==='sq'){D.set.qn=Math.min(100,Math.max(5,Math.floor(+e.target.value)||20));save()}else if(e.target.id==='sd'){D.set.dn=Math.min(200,Math.max(5,Math.floor(+e.target.value)||20));save()}};
+app.onchange=e=>{if(e.target.name==='md'){D.mode=e.target.value;save()}else if(e.target.id==='sd'){D.set.dn=Math.min(200,Math.max(5,Math.floor(+e.target.value)||20));save()}};
 app.onkeydown=e=>{if(e.key==='Enter'&&e.target.id==='ans')act.submit()};
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&view==='study'&&S.q[S.i]&&!/^(BUTTON|INPUT|TEXTAREA)$/.test(e.target.tagName)){e.preventDefault();go(1)}});
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
