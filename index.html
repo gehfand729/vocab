@@ -30,6 +30,8 @@ input[type=text],input[type=number]{width:100%;box-sizing:border-box;font:inheri
 .ok{color:var(--ok)}.no{color:var(--bad)}
 label{display:block;padding:6px 0}
 .flipw{perspective:1400px;margin:0 0 12px}
+.kn{margin-top:14px;padding-top:10px;border-top:1px dashed var(--ln);font-size:14px;color:var(--mut)}.kn>div{padding:4px 0}
+.kn .chip{min-height:32px;padding:0 10px;font-size:14px}.tag.ok{border-color:var(--ok);color:var(--ok)}
 html,body{touch-action:pan-x pan-y;overflow-x:hidden}
 body.st{overflow:hidden;overscroll-behavior:none}
 #app.stv{height:100vh;height:100dvh;display:flex;flex-direction:column;box-sizing:border-box;padding-bottom:14px;overflow:hidden}
@@ -85,9 +87,10 @@ const norm=s=>s.toLowerCase().replace(/[\s()\[\]〈〉<>~,.·]/g,'');
 function expand(t){const re=/([가-힣~]*)\[([^\]]+)\]([가-힣]*)/;return re.test(t)?[t.replace(re,(m,a,b,c)=>a+c),t.replace(re,(m,a,b,c)=>b+c)]:[t]}
 function cands(t){const s=new Set(),i=t.search(/[가-힣~〈(]/),b=/^[A-Za-z]/.test(t)&&i>0?t.slice(i):t;
  for(const e of expand(b))for(const v of [e,e.replace(/[(\[〈][^)\]〉]*[)\]〉]/g,'')])for(const w of [v,v.replace(/^~\S*\s*/,'')]){
-  const n=norm(w);if(n)s.add(n);w.split(/[,/]/).forEach(p=>{const q=norm(p);if(q)s.add(q)})}
+  const n=norm(w);if(n)s.add(n);w.split(/[,/;·]| 또는 /).forEach(p=>{const q=norm(p);if(q)s.add(q)})}
+ const mm=/^~\S*\s*\(([^)]+)\)$/.exec(b.trim());if(mm){const q=norm(mm[1]);if(q)s.add(q)}
  return s}
-const qmeans=x=>x.m.filter(m=>!isDone(x.w,m.t)&&(D.mode==='all'||isUnk(x,m)));
+const qmeans=x=>x.m.filter(m=>!isDone(x.w,m.t));
 function home(){view='home';const left=D.words.reduce((a,x)=>a+x.m.filter(m=>isUnk(x,m)).length,0);
  app.innerHTML=`<h1>영단어 암기</h1>
  <div class="pn"><b>동기화</b><p class="${ready()?'ok':'mut'}">${esc(syncMsg||'아직 동기화하지 않았어요')} · 단어 ${D.words.length}개 · 예문 ${D.ex.length}개${dirty?' · 저장 대기':''}</p><div class="row"><button data-a="sync">구글 동기화</button>${TOK?'<button class="g" data-a="logout">로그아웃</button>':''}</div></div>
@@ -104,7 +107,9 @@ function daysv(){const p=DV.p,q=queue(p),dn=DN(),nd=Math.ceil(q.length/dn);
 function study(){const x=S.q[S.i],syn=S.p%2===0,k=S.p+'-'+S.d;
  if(!x){D.pos[k]=S.q.length;D.t['p:'+k]=Date.now();save();app.innerHTML=`<div class="pn"><b>Day ${S.d} 학습을 마쳤어요</b>${S.note?`<p class="no">${esc(S.note)}</p>`:'<p class="mut">다시 학습하거나 퀴즈로 확인하세요.</p>'}<div class="row"><button data-a="restudy">재학습</button><button data-a="rq">퀴즈 풀기</button></div><div class="row"><button class="g" data-a="phase" data-p="${S.p}">Day 목록</button><button class="g" data-a="home">홈으로</button></div></div>`;return}
  const ts=S.ts=syn?targets(x).filter(m=>m.s.length):targets(x),cls=S.anim||'';S.anim='';
- const back=ts.map((m,j)=>syn?`<div class="mr">${esc(m.t)}<div class="chips">${m.s.map((s,i)=>`<button class="chip ${(D.usyn[key(x.w,m.t)]||[]).includes(s)?'bad':''}" data-a="chip" data-j="${j}" data-i="${i}">${esc(s)}</button>`).join('')}</div></div>`:`<div class="mr">${idiom(m)?'<span class="tag">숙어</span>':''}${isUnk(x,m)?'<span class="tag u">모르는 뜻</span>':''}${esc(m.t)}</div>`).join('');
+ const nu=ts.filter(m=>isUnk(x,m)).length,chips=(m,j)=>m.s.map((s,i)=>`<button class="chip ${(D.usyn[key(x.w,m.t)]||[]).includes(s)?'bad':''}" data-a="chip" data-j="${j}" data-i="${i}">${esc(s)}</button>`).join(''),
+ row=(m,j)=>{const kn=j>=nu,sm=nu>0&&kn,tg=(idiom(m)?'<span class="tag">숙어</span>':'')+(kn?'<span class="tag ok">암기완료</span>':syn?'':'<span class="tag u">모르는 뜻</span>');return syn?`<div class="${sm?'':'mr'}">${tg}${esc(m.t)}<div class="chips">${chips(m,j)}</div></div>`:`<div class="${sm?'':'mr'}">${tg}${esc(m.t)}</div>`},
+ back=(nu?ts.slice(0,nu):[]).map((m,j)=>row(m,j)).join('')+(nu?'':ts.map((m,j)=>row(m,j)).join(''))+(nu&&ts.length>nu?`<div class="kn">${ts.slice(nu).map((m,j)=>row(m,nu+j)).join('')}</div>`:'');
  app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">${S.p}단계 · Day ${S.d} · ${syn?'동의어':'뜻'} ${S.i+1}/${S.q.length}</span></div>
  <div class="stage"><div class="flipw ${cls}"><div class="flipin ${S.show?'flip':''}" id="card"><div class="face"><div class="in"><div class="word">${esc(x.w)}</div>${isNew(x.w)?'<span class="tag n">처음 보는 단어</span>':''}<div><button class="g" data-a="say" aria-label="발음 듣기">🔊 발음</button></div><p class="mut">화면을 누르면 카드가 뒤집혀요</p></div></div><div class="face back"><div class="in">${back}</div></div></div></div></div>
  <div class="row"><button class="g" data-a="prev">이전</button><button data-a="next">다음 단어</button></div>`}
@@ -113,7 +118,7 @@ function go(dir){if(S.busy)return;const n=S.i+dir;if(n<0)return;const c=document
 function quiz(){if(Q.type==='s')return sq();const x=Q.q[Q.i];if(!x){app.innerHTML=qend();return}
  const r=Q.r;let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">퀴즈 ${Q.i+1}/${Q.q.length}</span></div><div class="pn"><div class="word">${esc(x.w)}</div>`;
  if(!r)h+=`<input id="ans" type="text" placeholder="뜻 입력" autocomplete="off" autocapitalize="off"><div class="row"><button data-a="submit">확인</button><button class="g" data-a="skip">모르겠어요</button></div>`;
- else h+=`<p class="${r.hit?'ok':'no'}"><b>${r.hit?'정답':'오답'}</b></p>`+x.m.map(m=>`<div class="mr">${esc(m.t)} <span class="mut">${isDone(x.w,m.t)?'암기완료':(D.streak[key(x.w,m.t)]||0)+'/4'}</span></div>`).join('')+`<div class="row"><button data-a="qnext">다음</button></div>`;
+ else h+=`<p class="${r.hit?'ok':'no'}"><b>${r.hit?'정답':'오답'}</b></p>`+qres(x)+`<div class="row"><button data-a="qnext">다음</button></div>`;
  app.innerHTML=h+'</div>'}
 function render(){({home,study,quiz,set:setv,days:daysv})[view]();const st=view==='study'&&S&&S.q&&S.q[S.i];app.className=st?'stv':'';document.body.classList.toggle('st',!!st);const a=$('#ans');if(a)a.focus()}
 function grade(x,v){const ms=qmeans(x),hit=v&&ms.find(m=>cands(m.t).has(v));
@@ -162,6 +167,7 @@ function mkq(x){const wd=D.words.find(a=>a.w===x.w);if(!wd)return null;const mi=
   pool.sort((a,b)=>a.sc-b.sc);for(const o of pool){if(pick.length>=3)break;if(!seen.has(o.s.toLowerCase())){pick.push(o);seen.add(o.s.toLowerCase())}}}
  return{w:x.w,e:x.e,k:x.k,m:x.m,sf:dt.s,ans:disp(ans,tt,f,tt),ch:shuf([{s:ans,ty:tt,ok:1}].concat(pick)).map(o=>({t:disp(o.s,o.ty,f,tt),ok:!!o.ok}))}}
 function fillQ(n){while(Q.q.length<n&&Q.pool.length){const it=Q.pool.shift(),q=Q.type==='s'?mkq(it):it;if(q)Q.q.push(q)}}
+const qres=x=>{const un=x.m.filter(m=>isUnk(x,m)),kn=x.m.filter(m=>!isUnk(x,m));if(!un.length)return kn.map(m=>`<div class="mr">${esc(m.t)} <span class="tag ok">암기완료</span></div>`).join('');return un.map(m=>`<div class="mr">${esc(m.t)} <span class="mut">${(D.streak[key(x.w,m.t)]||0)+'/4'}</span></div>`).join('')+(kn.length?`<div class="kn">${kn.map(m=>`<div>${esc(m.t)} <span class="tag ok">암기완료</span></div>`).join('')}</div>`:'')};
 const qend=()=>`<div class="pn"><b>Day ${Q.d} 퀴즈가 끝났어요</b><p>정답 ${Q.ok}/${Q.q.length}</p><div class="row">${Q.d<Q.nd?`<button data-a="day" data-d="${Q.d+1}">Day ${Q.d+1} 시작</button>`:''}<button class="g" data-a="rq">다시 풀기</button><button class="g" data-a="phase" data-p="${Q.p}">Day 목록</button><button class="g" data-a="home">홈으로</button></div></div>`;
 function startQuiz(){if(!S||!S.q)return false;const type=S.p%2?'w':'s';let p;
  if(type==='w')p=shuf(S.q.filter(x=>qmeans(x).length));
@@ -169,10 +175,10 @@ function startQuiz(){if(!S||!S.q)return false;const type=S.p%2?'w':'s';let p;
  Q={type,pool:p,q:[],i:0,ok:0,r:null,p:S.p,d:S.d,nd:S.nd};fillQ(S.q.length);if(!Q.q.length)return false;view='quiz';render();return true}
 function sq(){const x=Q.q[Q.i];
  if(!x){app.innerHTML=qend();return}
- const r=Q.r,eh=esc(x.e).replace(new RegExp('\\b'+x.sf+'\\b','i'),m=>`<u>${m}</u>`);
+ const wd=D.words.find(a=>a.w===x.w),mo=wd&&wd.m.find(m=>m.t===x.m),kn=mo&&!isUnk(wd,mo),r=Q.r,eh=esc(x.e).replace(new RegExp('\\b'+x.sf+'\\b','i'),m=>`<u>${m}</u>`);
  let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">문장 퀴즈 ${Q.i+1}/${Q.q.length}</span></div><div class="pn"><p style="font-size:19px;line-height:1.6">${eh}</p><p class="mut">밑줄 친 “${esc(x.sf)}”의 의미와 가장 가까운 것은?</p>`;
  h+=x.ch.map((c,i)=>`<div class="row"><button class="${r&&c.ok?'':'g'}" data-a="pick" data-i="${i}">${esc(c.t)}${r&&c.ok?' ✓':''}${r&&r.i===i&&!c.ok?' ✗':''}</button></div>`).join('');
- if(r)h+=`<p class="${r.hit?'ok':'no'}"><b>${r.hit?'정답':'오답'}</b></p><div class="mr">${esc(x.k)}<br><span class="mut">${esc(x.w)} · ${esc(x.m)} → ${esc(x.ans)}</span></div><div class="row"><button data-a="qnext">다음</button></div>`;
+ if(r)h+=`<p class="${r.hit?'ok':'no'}"><b>${r.hit?'정답':'오답'}</b></p><div class="mr">${esc(x.k)}<br><span class="mut">${esc(x.w)} · ${esc(x.m)}${kn?' <span class="tag ok">암기완료</span>':''} → ${esc(x.ans)}</span></div><div class="row"><button data-a="qnext">다음</button></div>`;
  app.innerHTML=h+'</div>'}
 function setv(){view='set';app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><b>설정</b><span></span></div><div class="pn"><label>Day당 단어 수 (5~200)<input id="sd" type="number" min="5" max="200" value="${DN()}"></label><p class="mut">값은 입력하면 바로 저장돼요. 퀴즈 문제 수는 Day의 단어 수와 같아요.</p></div>`}
 const act={
