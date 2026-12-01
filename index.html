@@ -54,7 +54,7 @@ button:disabled{opacity:.4;cursor:default}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s),app=$('#app'),K='voc1';
-let D={words:[],newW:[],unk:{},done:{},streak:{},usyn:{},mode:'unk',pos:{},t:{},bt:0,wt:0,ex:[],et:0,set:{qn:20,dn:20}},view='home',S,Q,DV,msg='',syncMsg='',dirty=false,busy=false,TOK=null,TEXP=0,tc=null;
+let D={words:[],newW:[],unk:{},done:{},streak:{},usyn:{},mode:'unk',pos:{},t:{},bt:0,wt:0,ex:[],et:0,days:{},set:{qn:20,dn:20}},view='home',S,Q,DV,cf=false,msg='',syncMsg='',dirty=false,busy=false,TOK=null,TEXP=0,tc=null;
 const CID='464311821231-eev9s3b4celb87oj5buqdd7h2ue5j4ek.apps.googleusercontent.com',SC='https://www.googleapis.com/auth/drive.appdata',FN='vocab-data.json',DR='https://www.googleapis.com/drive/v3/',UP='https://www.googleapis.com/upload/drive/v3/';
 try{const r=localStorage.getItem(K);if(r)D=Object.assign(D,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}};
@@ -75,7 +75,7 @@ function parseState(t){let sec='',c=null;const nw=[],unk={};for(const l of t.spl
  return{nw,unk}}
 async function load(fs,slot){fs=Array.from(fs);msg='';try{for(const f of fs){const t=await f.text(),ty=/^# 영단어 암기 상태/m.test(t)?'fs':/^# 영단어 예문/m.test(t)?'fe':t.includes(' → ')&&/^### /m.test(t)?'fv':'';
  if(!ty||ty!==slot)msg+=`${f.name}: 이 칸에 맞는 파일이 아니에요. `;
- else if(ty==='fs'){const s=parseState(t);Object.assign(D,{newW:s.nw,unk:s.unk,done:{},streak:{},usyn:{},pos:{},t:{},bt:Date.now()});msg+=`${f.name}: 상태를 불러왔고 기록은 초기화됐어요. `}
+ else if(ty==='fs'){const s=parseState(t);Object.assign(D,{newW:s.nw,unk:s.unk,done:{},streak:{},usyn:{},pos:{},t:{},days:{},bt:Date.now()});msg+=`${f.name}: 상태를 불러왔고 기록은 초기화됐어요. `}
  else if(ty==='fe'){D.ex=parseEx(t);D.et=Date.now();msg+=`${f.name}: 예문 ${D.ex.length}개를 불러왔어요. `}
  else{D.words=parseVocab(t);D.wt=Date.now();msg+=`${f.name}: 단어 ${D.words.length}개를 불러왔어요. `}}}catch(e){msg='파일을 읽지 못했어요: '+e.message}
  save();autoSync();render()}
@@ -98,15 +98,18 @@ function home(){view='home';const left=D.words.reduce((a,x)=>a+x.m.filter(m=>isU
  <p class="mut">${esc(msg)}</p>
  <div class="pn">단어 ${D.words.length}개 · 처음 보는 단어 ${D.newW.length}개<br>남은 모르는 뜻 ${left}개 · 암기완료 ${Object.keys(D.done).length}개</div>
  <div class="pn"><b>범위</b><label><input type="radio" name="md" value="unk" ${D.mode==='unk'?'checked':''}> 모르는 뜻만</label><label><input type="radio" name="md" value="all" ${D.mode==='all'?'checked':''}> 전체 대상</label></div>
- <div class="pn"><b>암기 단계</b>${[1,2,3,4].map(p=>{const n=queue(p).length;return `<div class="row"><button data-a="phase" data-p="${p}" ${n?'':'disabled'}>${p}단계 ${PN[p]} (${n}개 · Day ${Math.ceil(n/DN())}개)</button></div>`}).join('')}</div>
+ <div class="pn"><b>암기 단계</b>${[1,2,3,4].map(p=>{const L=dayList(p),n=L.reduce((a,d)=>a+d.length,0);return `<div class="row"><button data-a="phase" data-p="${p}" ${n?'':'disabled'}>${p}단계 ${PN[p]} (${n}개 · Day ${L.length}개)</button></div>`}).join('')}</div>
  <div class="row"><button class="g" data-a="settings">설정</button></div>`}
-function daysv(){const p=DV.p,q=queue(p),dn=DN(),nd=Math.ceil(q.length/dn);
- let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">${p}단계 · ${PN[p]}</span></div><div class="pn"><b>Day를 고르세요</b> <span class="mut">(Day당 ${dn}개, 설정에서 변경)</span></div>`;
- for(let d=1;d<=nd;d++){const len=Math.min(dn,q.length-(d-1)*dn),r=D.pos[p+'-'+d]||0;h+=`<div class="row"><button class="${r>=len?'g':''}" data-a="day" data-d="${d}">Day ${d} · ${len}개${r>=len?' · 완료 ✓':r?' · '+r+'/'+len:''}</button></div>`}
+function dayList(p){const k=p+'-'+D.mode;let r=D.days[k];
+ if(!r||r.bt!==(D.bt||0)||r.wt!==(D.wt||0)){const q=queue(p).map(x=>x.w);if(!q.length)return [];const dn=DN(),a=[];for(let i=0;i<q.length;i+=dn)a.push(q.slice(i,i+dn));r=D.days[k]={t:Date.now(),bt:D.bt||0,wt:D.wt||0,d:a};D.t['d:'+k]=r.t;save()}
+ return r.d.map(ws=>ws.map(w=>D.words.find(x=>x.w===w)).filter(Boolean))}
+function daysv(){const p=DV.p,L=dayList(p),nd=L.length;
+ let h=`<div class="top"><button class="g" data-a="home">홈</button><span class="mut">${p}단계 · ${PN[p]}</span></div><div class="pn"><b>Day를 고르세요</b> <span class="mut">(처음 나눈 구성을 유지해요. 설정에서 다시 나눌 수 있어요)</span></div>`;
+ for(let d=1;d<=nd;d++){const len=L[d-1].length,r=D.pos[p+'-'+d]||0;h+=`<div class="row"><button class="${r>=len?'g':''}" data-a="day" data-d="${d}">Day ${d} · ${len}개${r>=len?' · 완료 ✓':r?' · '+r+'/'+len:''}</button></div>`}
  app.innerHTML=h}
 function study(){const x=S.q[S.i],syn=S.p%2===0,k=S.p+'-'+S.d;
  if(!x){D.pos[k]=S.q.length;D.t['p:'+k]=Date.now();save();app.innerHTML=`<div class="pn"><b>Day ${S.d} 학습을 마쳤어요</b>${S.note?`<p class="no">${esc(S.note)}</p>`:'<p class="mut">다시 학습하거나 퀴즈로 확인하세요.</p>'}<div class="row"><button data-a="restudy">재학습</button><button data-a="rq">퀴즈 풀기</button></div><div class="row"><button class="g" data-a="phase" data-p="${S.p}">Day 목록</button><button class="g" data-a="home">홈으로</button></div></div>`;return}
- const ts=S.ts=syn?targets(x).filter(m=>m.s.length):targets(x),cls=S.anim||'';S.anim='';
+ const al=x.m.filter(m=>isUnk(x,m)).concat(x.m.filter(m=>!isUnk(x,m))),ts=S.ts=syn?al.filter(m=>m.s.length):al,cls=S.anim||'';S.anim='';
  const nu=ts.filter(m=>isUnk(x,m)).length,chips=(m,j)=>m.s.map((s,i)=>`<button class="chip ${(D.usyn[key(x.w,m.t)]||[]).includes(s)?'bad':''}" data-a="chip" data-j="${j}" data-i="${i}">${esc(s)}</button>`).join(''),
  row=(m,j)=>{const kn=j>=nu,sm=nu>0&&kn,tg=(idiom(m)?'<span class="tag">숙어</span>':'')+(kn?'<span class="tag ok">암기완료</span>':syn?'':'<span class="tag u">모르는 뜻</span>');return syn?`<div class="${sm?'':'mr'}">${tg}${esc(m.t)}<div class="chips">${chips(m,j)}</div></div>`:`<div class="${sm?'':'mr'}">${tg}${esc(m.t)}</div>`},
  back=(nu?ts.slice(0,nu):[]).map((m,j)=>row(m,j)).join('')+(nu?'':ts.map((m,j)=>row(m,j)).join(''))+(nu&&ts.length>nu?`<div class="kn">${ts.slice(nu).map((m,j)=>row(m,nu+j)).join('')}</div>`:'');
@@ -129,11 +132,12 @@ const ready=()=>TOK&&Date.now()<TEXP,H=()=>({Authorization:'Bearer '+TOK});
 function login(cb){if(!window.google||!google.accounts){syncMsg='구글 로그인 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인하세요.';return render()}
  tc=tc||google.accounts.oauth2.initTokenClient({client_id:CID,scope:SC,callback:r=>{if(r.access_token){TOK=r.access_token;TEXP=Date.now()+(r.expires_in-60)*1000;cb&&cb()}else{syncMsg='로그인에 실패했어요';render()}}});
  tc.requestAccessToken({prompt:''})}
-function merge(L,R){const wb=(R.wt||0)>(L.wt||0)?R:L,sb=(R.bt||0)>(L.bt||0)?R:L,eb=(R.et||0)>(L.et||0)?R:L,M=Object.assign({},L,{ex:eb.ex||[],et:eb.et||0,words:wb.words||[],wt:wb.wt||0,newW:sb.newW||[],unk:sb.unk||{},bt:sb.bt||0,streak:{},done:{},usyn:{},pos:{},t:{}});
+function merge(L,R){const wb=(R.wt||0)>(L.wt||0)?R:L,sb=(R.bt||0)>(L.bt||0)?R:L,eb=(R.et||0)>(L.et||0)?R:L,M=Object.assign({},L,{ex:eb.ex||[],et:eb.et||0,words:wb.words||[],wt:wb.wt||0,newW:sb.newW||[],unk:sb.unk||{},bt:sb.bt||0,streak:{},done:{},usyn:{},pos:{},t:{},days:{}});
  for(const id of new Set([...Object.keys(L.t||{}),...Object.keys(R.t||{})])){const a=(L.t||{})[id]||0,b=(R.t||{})[id]||0,src=b>a?R:L,ts=Math.max(a,b),k=id.slice(2);if(ts<M.bt)continue;
   if(id[0]==='s'){if(src.streak&&k in src.streak)M.streak[k]=src.streak[k];if(src.done&&k in src.done)M.done[k]=src.done[k]}
   else if(id[0]==='u'){if(src.usyn&&k in src.usyn)M.usyn[k]=src.usyn[k]}
   else if(id[0]==='p'){if(src.pos&&k in src.pos)M.pos[k]=src.pos[k]}
+  else if(id[0]==='d'){if(src.days&&k in src.days)M.days[k]=src.days[k]}
   M.t[id]=ts}
  return M}
 async function api(u,o){const r=await fetch(u,o);if(!r.ok){let m=r.status;try{m=(await r.json()).error.message}catch(e){}throw Error(m)}return r}
@@ -180,17 +184,18 @@ function sq(){const x=Q.q[Q.i];
  h+=x.ch.map((c,i)=>`<div class="row"><button class="${r&&c.ok?'':'g'}" data-a="pick" data-i="${i}">${esc(c.t)}${r&&c.ok?' ✓':''}${r&&r.i===i&&!c.ok?' ✗':''}</button></div>`).join('');
  if(r)h+=`<p class="${r.hit?'ok':'no'}"><b>${r.hit?'정답':'오답'}</b></p><div class="mr">${esc(x.k)}<br><span class="mut">${esc(x.w)} · ${esc(x.m)}${kn?' <span class="tag ok">암기완료</span>':''} → ${esc(x.ans)}</span></div><div class="row"><button data-a="qnext">다음</button></div>`;
  app.innerHTML=h+'</div>'}
-function setv(){view='set';app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><b>설정</b><span></span></div><div class="pn"><label>Day당 단어 수 (5~200)<input id="sd" type="number" min="5" max="200" value="${DN()}"></label><p class="mut">값은 입력하면 바로 저장돼요. 퀴즈 문제 수는 Day의 단어 수와 같아요.</p></div>`}
+function setv(){view='set';app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><b>설정</b><span></span></div><div class="pn"><label>Day당 단어 수 (5~200)<input id="sd" type="number" min="5" max="200" value="${DN()}"></label><p class="mut">값은 입력하면 바로 저장돼요. 이미 나눈 Day는 유지되고, 새 값은 아래 버튼으로 다시 나눌 때 적용돼요. 퀴즈 문제 수는 Day의 단어 수와 같아요.</p><div class="row"><button class="g" data-a="resplit">${cf?'정말 다시 나눌까요? 한 번 더 누르면 모든 단계의 Day 진행 기록이 초기화돼요':'Day 다시 나누기'}</button></div></div>`}
 const act={
- home(){autoSync();home()},
+ home(){cf=false;autoSync();home()},
+ resplit(){if(!cf){cf=true;return render()}cf=false;Object.keys(D.days).forEach(k=>D.t['d:'+k]=Date.now());D.days={};Object.keys(D.pos).forEach(k=>{D.pos[k]=0;D.t['p:'+k]=Date.now()});save();msg='Day를 새로 나눴어요 (Day당 '+DN()+'개).';home()},
  sync(){sync()},
  settings(){setv()},
  pick(d){if(Q.r)return;const c=Q.q[Q.i].ch[+d.i];if(c.ok)Q.ok++;Q.r={hit:c.ok,i:+d.i};render()},
  rq(){S.note='';if(!startQuiz()){S.note='이 Day에는 낼 퀴즈가 없어요'+(S.p%2?'':' (예문을 불러왔는지 확인하세요)')+'.';render()}},
  restudy(){S.i=0;S.show=false;S.note='';S.anim='inL';D.pos[S.p+'-'+S.d]=0;D.t['p:'+S.p+'-'+S.d]=Date.now();save();render()},
  logout(){try{google.accounts.oauth2.revoke(TOK)}catch(e){}TOK=null;syncMsg='로그아웃했어요';render()},
- phase(d){const p=+d.p;if(!queue(p).length){msg='이 단계에 암기할 단어가 없어요.';return home()}DV={p};view='days';render()},
- day(d){const p=DV.p,q=queue(p),dn=DN(),n=+d.d,w=q.slice((n-1)*dn,n*dn);if(!w.length){msg='이 Day에 단어가 없어요.';return home()}const r=D.pos[p+'-'+n]||0;S={p,d:n,nd:Math.ceil(q.length/dn),q:w,i:r<w.length?r:0,show:false};view='study';say(w[S.i].w);render()},
+ phase(d){const p=+d.p;if(!dayList(p).length){msg='이 단계에 암기할 단어가 없어요.';return home()}DV={p};view='days';render()},
+ day(d){const p=DV.p,L=dayList(p),n=+d.d,w=L[n-1]||[];if(!w.length){msg='이 Day에 단어가 없어요.';return home()}const r=D.pos[p+'-'+n]||0;S={p,d:n,nd:L.length,q:w,i:r<w.length?r:0,show:false};view='study';say(w[S.i].w);render()},
  flip(){if(S.busy)return;S.show=!S.show;const c=$('#card');if(c)c.classList.toggle('flip',S.show)},
  say(){say(S.q[S.i].w)},
  chip(d,el){const x=S.q[S.i],m=S.ts[d.j],k=key(x.w,m.t),s=m.s[d.i],a=D.usyn[k]=D.usyn[k]||[],p=a.indexOf(s);p<0?a.push(s):a.splice(p,1);D.t['u:'+k]=Date.now();save();el.classList.toggle('bad')},
