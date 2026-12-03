@@ -54,7 +54,7 @@ button:disabled{opacity:.4;cursor:default}
 </style></head><body><div id="app"></div>
 <script>
 const $=s=>document.querySelector(s),app=$('#app'),K='voc1';
-let D={words:[],newW:[],unk:{},done:{},streak:{},usyn:{},mode:'unk',pos:{},t:{},bt:0,wt:0,ex:[],et:0,days:{},set:{qn:20,dn:20}},view='home',S,Q,DV,cf=false,msg='',syncMsg='',dirty=false,busy=false,TOK=null,TEXP=0,tc=null;
+let D={words:[],newW:[],unk:{},done:{},streak:{},usyn:{},mode:'unk',pos:{},t:{},bt:0,wt:0,ex:[],et:0,days:{},set:{qn:20,dn:20}},view='home',S,Q,DV,cf=false,cd=false,msg='',syncMsg='',dirty=false,busy=false,TOK=null,TEXP=0,tc=null;
 const CID='464311821231-eev9s3b4celb87oj5buqdd7h2ue5j4ek.apps.googleusercontent.com',SC='https://www.googleapis.com/auth/drive.appdata',FN='vocab-data.json',DR='https://www.googleapis.com/drive/v3/',UP='https://www.googleapis.com/upload/drive/v3/';
 try{const r=localStorage.getItem(K);if(r)D=Object.assign(D,JSON.parse(r))}catch(e){}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}};
@@ -184,10 +184,11 @@ function sq(){const x=Q.q[Q.i];
  h+=x.ch.map((c,i)=>`<div class="row"><button class="${r&&c.ok?'':'g'}" data-a="pick" data-i="${i}">${esc(c.t)}${r&&c.ok?' ✓':''}${r&&r.i===i&&!c.ok?' ✗':''}</button></div>`).join('');
  if(r)h+=`<p class="${r.hit?'ok':'no'}"><b>${r.hit?'정답':'오답'}</b></p><div class="mr">${esc(x.k)}<br><span class="mut">${esc(x.w)} · ${esc(x.m)}${kn?' <span class="tag ok">암기완료</span>':''} → ${esc(x.ans)}</span></div><div class="row"><button data-a="qnext">다음</button></div>`;
  app.innerHTML=h+'</div>'}
-function setv(){view='set';app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><b>설정</b><span></span></div><div class="pn"><label>Day당 단어 수 (5~200)<input id="sd" type="number" min="5" max="200" value="${DN()}"></label><p class="mut">값은 입력하면 바로 저장돼요. 이미 나눈 Day는 유지되고, 새 값은 아래 버튼으로 다시 나눌 때 적용돼요. 퀴즈 문제 수는 Day의 단어 수와 같아요.</p><div class="row"><button class="g" data-a="resplit">${cf?'정말 다시 나눌까요? 한 번 더 누르면 모든 단계의 Day 진행 기록이 초기화돼요':'Day 다시 나누기'}</button></div></div>`}
+function setv(){view='set';app.innerHTML=`<div class="top"><button class="g" data-a="home">홈</button><b>설정</b><span></span></div><div class="pn"><label>Day당 단어 수 (5~200)<input id="sd" type="number" min="5" max="200" value="${DN()}"></label><p class="mut">값은 입력하면 바로 저장돼요. 이미 나눈 Day는 유지되고, 새 값은 아래 버튼으로 다시 나눌 때 적용돼요. 퀴즈 문제 수는 Day의 단어 수와 같아요.</p><div class="row"><button class="g" data-a="resplit">${cf?'정말 다시 나눌까요? 한 번 더 누르면 모든 단계의 Day 진행 기록이 초기화돼요':'Day 다시 나누기'}</button></div><p class="mut">암기완료된 뜻 ${Object.keys(D.done).length}개</p><div class="row"><button class="g" data-a="resetdone">${cd?'정말 초기화할까요? 한 번 더 누르면 되돌릴 수 없어요':'암기완료 초기화'}</button></div></div>`}
 const act={
- home(){cf=false;autoSync();home()},
- resplit(){if(!cf){cf=true;return render()}cf=false;Object.keys(D.days).forEach(k=>D.t['d:'+k]=Date.now());D.days={};Object.keys(D.pos).forEach(k=>{D.pos[k]=0;D.t['p:'+k]=Date.now()});save();msg='Day를 새로 나눴어요 (Day당 '+DN()+'개).';home()},
+ home(){cf=false;cd=false;autoSync();home()},
+ resetdone(){if(!cd){cd=true;cf=false;return render()}cd=false;const ks=Object.keys(D.done),n=ks.length;if(!n){msg='암기완료된 뜻이 없어요.';return home()}ks.forEach(k=>{D.streak[k]=0;D.t['s:'+k]=Date.now()});D.done={};save();msg='암기완료 '+n+'개를 초기화했어요.';home();autoSync()},
+ resplit(){if(!cf){cf=true;cd=false;return render()}cf=false;Object.keys(D.days).forEach(k=>D.t['d:'+k]=Date.now());D.days={};Object.keys(D.pos).forEach(k=>{D.pos[k]=0;D.t['p:'+k]=Date.now()});save();msg='Day를 새로 나눴어요 (Day당 '+DN()+'개).';home()},
  sync(){sync()},
  settings(){setv()},
  pick(d){if(Q.r)return;const c=Q.q[Q.i].ch[+d.i];if(c.ok)Q.ok++;Q.r={hit:c.ok,i:+d.i};render()},
